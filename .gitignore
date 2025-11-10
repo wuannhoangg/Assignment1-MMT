@@ -1,0 +1,13 @@
+# File cơ sở dữ liệu nhạy cảm
+db/users.json
+
+# Bỏ qua thư mục cache của Python
+__pycache__/
+
+# Bỏ qua các file môi trường (nếu có)
+venv/
+*.env
+
+# Bỏ qua file rác của hệ điều hành (nếu có)
+.DS_Store
+Thumbs.db

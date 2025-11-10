@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Hybrid P2P Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        #chat-box::-webkit-scrollbar, #user-list::-webkit-scrollbar { width: 4px; }
+        #chat-box::-webkit-scrollbar-thumb, #user-list::-webkit-scrollbar-thumb { background-color: #4B5563; border-radius: 4px; }
+        .channel-item:hover { background-color: #374151;
+        /* --- (MỚI) CSS CHO KÊNH ĐÃ JOIN --- */
+        
+        /* Kênh đang active (đang xem) */
+        .channel-item.active { 
+            background-color: #4B5563; /* Nền xám */
+            font-weight: bold;
+            color: #FFF; /* Chữ trắng, sáng */
+        }
+        
+        /* (MỚI) Kênh chưa tham gia */
+        .channel-item.not-joined {
+            color: #6B7280; /* Màu chữ mờ đi (gray-500) */
+        }
+        
+        /* (MỚI) Kênh đã tham gia (nhưng không active) */
+        .channel-item.joined {
+             color: #D1D5DB; /* Màu chữ sáng (gray-300) */
+        }
+        
+        /* (MỚI) Huy hiệu tin nhắn mới */
+        .new-badge {
+            background-color: #EF4444; /* Màu đỏ (red-500) */
+            color: white;
+            font-size: 0.7rem;
+            font-weight: bold;
+            padding: 1px 5px;
+            border-radius: 4px;
+            margin-left: 5px;
+            font-family: sans-serif; /* Đảm bảo font rõ */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 font-sans flex h-screen">
+
+    <div class="w-64 bg-gray-800 flex flex-col border-r border-gray-700">
+        <div class="p-4 border-b border-gray-700">
+            <h1 class="text-xl font-bold">Channels</h1>
+        </div>
+        <div id="channel-list" class="flex-1 overflow-y-auto p-2">
+            <div class="channel-item cursor-pointer p-2 rounded-lg text-sm active" data-channel="general">
+                # general
+            </div>
+        </div>
+        <div class="p-4 border-t border-gray-700">
+            <form id="join-channel-form" class="flex flex-col space-y-2">
+                <input type="text" id="join-channel-input" placeholder="Tên kênh..."
+                       class="bg-gray-700 text-gray-200 rounded-lg px-3 py-2 text-sm border border-gray-600"/>
+                <button type="submit" class="bg-blue-600 text-white rounded-lg px-3 py-2 text-sm font-semibold">
+                    Tham Gia Kênh
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="flex-1 flex flex-col">
+        <div class="border-b border-gray-700 p-4 flex justify-between items-center bg-gray-800">
+            <h2 id="current-channel-name" class="text-xl font-bold">#general</h2>
+            <div class="flex items-center space-x-2">
+                <span id="status-light" class="h-3 w-3 rounded-full bg-red-500 animate-pulse"></span>
+                <span id="status-text" class="text-sm text-gray-400">Đang kết nối...</span>
+            </div>
+        </div>
+        <div id="chat-box" class="flex-1 p-4 overflow-y-auto mb-4 h-full">
+            </div>
+        <div class="p-4 bg-gray-800 border-t border-gray-700">
+            <form id="chat-form" class="flex space-x-2">
+                <input type="text" id="message-input" placeholder="Nhập tin nhắn..."
+                       class="flex-1 bg-gray-700 rounded-lg px-4 py-2 border border-gray-600"/>
+                <button type="submit" id="send-button"
+                        class="bg-blue-600 text-white rounded-lg px-5 py-2 font-semibold">
+                    Gửi
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div class="w-56 bg-gray-800 flex flex-col border-l border-gray-700">
+        <div class="p-4 border-b border-gray-700">
+            <h1 class="text-xl font-bold">Online Users</h1>
+        </div>
+        <div id="user-list" class="flex-1 overflow-y-auto p-2 space-y-1">
+            <span class="text-gray-500 text-sm p-2">Đang tải...</span>
+        </div>
+    </div>
+
+    <script src="/static/js/chat.js"></script>
+</body>
+</html>

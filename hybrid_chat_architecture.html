@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hybrid Chat Architecture Diagram</title>
+  <style>
+    body { font-family: system-ui, -apple-system, Segoe UI, Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'Liberation Sans', sans-serif; margin: 24px; }
+    .container { max-width: 1200px; margin: 0 auto; }
+    .mermaid { border: 1px solid #e5e7eb; border-radius: 12px; padding: 16px; }
+    pre { background:#0b1021; color:#e0e6ff; padding:12px; border-radius:8px; overflow:auto; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Hybrid Chat – Kiến trúc tổng thể</h1>
+    <p>File này dùng <strong>Mermaid</strong> để vẽ sơ đồ. Nếu bạn không thấy hình, hãy đảm bảo máy có Internet.</p>
+    <div class="mermaid">
+
+graph TD
+    subgraph Clients (Nhiều trình duyệt / máy tính khác nhau)
+        UI_UserA[User A (Trình duyệt)<br/>ws_port=8765, p2p_port=9001]
+        UI_UserB[User B (Trình duyệt)<br/>ws_port=8766, p2p_port=9002]
+        PeerA[Peer A (peer_ws.py)<br/>Lắng nghe P2P: 9001<br/>WebSocket Server: 8765]
+        PeerB[Peer B (peer_ws.py)<br/>Lắng nghe P2P: 9002<br/>WebSocket Server: 8766]
+    end
+
+    subgraph Server Architecture (Chạy trên một máy chủ)
+        ProxyServer[Proxy Server<br/>(start_proxy.py)<br/>Lắng nghe: 8080<br/>Đọc: proxy.conf]
+        TrackerServer[Hybrid Tracker Server<br/>(start_sampleapp.py)<br/>Lắng nghe: 8000<br/>Quản lý: active_peers, users.json]
+    end
+
+    subgraph Database
+        UserDB[users.json<br/>(Lưu trữ Username/Password)]
+    end
+
+    %% Client UI to Proxy
+    UI_UserA -- 1. Truy cập: GET /register.html /login.html /chat.html --> ProxyServer
+    UI_UserB -- 1. Truy cập: GET /register.html /login.html /chat.html --> ProxyServer
+
+    %% Proxy Routing
+    ProxyServer -- (Chuyển tiếp) --> TrackerServer
+
+    %% Flow Đăng Ký (Phần của Task 1)
+    UI_UserA -- 2. Đăng Ký: POST /register<br/>(username, password) --> TrackerServer
+    TrackerServer -- 3. Lưu trữ --> UserDB
+    UserDB -- (Đọc/Ghi) --> TrackerServer
+    TrackerServer -- 4. Phản hồi JSON --> UI_UserA
+    UI_UserA -- (Chuyển hướng đến /login.html) --> UI_UserA
+
+    %% Flow Đăng Nhập (Phần của Task 1)
+    UI_UserA -- 5. Đăng Nhập: POST /login.html<br/>(username, password) --> TrackerServer
+    TrackerServer -- 6. Xác thực<br/>(Đọc users.json) --> UserDB
+    UserDB -- (Đọc) --> TrackerServer
+    TrackerServer -- 7. Set-Cookie<br/>(auth=true, username=UserA) --> UI_UserA
+    UI_UserA -- (Chuyển hướng đến /chat.html) --> UI_UserA
+
+    %% Flow Khởi tạo Peer_WS (Phần của Task 2)
+    UI_UserA -- 8. Kết nối WebSocket:<br/>ws://localhost:8765 --> PeerA
+    UI_UserB -- 8. Kết nối WebSocket:<br/>ws://localhost:8766 --> PeerB
+    PeerA -- 9. Init & Heartbeat:<br/>POST /login<br/>(id=UserA, port=9001)<br/>(qua Proxy) --> TrackerServer
+    PeerB -- 9. Init & Heartbeat:<br/>POST /login<br/>(id=UserB, port=9002)<br/>(qua Proxy) --> TrackerServer
+
+    %% Flow Peer Discovery (Hiển thị User Online trên UI)
+    UI_UserA -- 10. Định kỳ: GET /get-list<br/>(qua Proxy) --> TrackerServer
+    TrackerServer -- 11. Trả về: active_peers JSON --> UI_UserA
+    UI_UserA -- 12. Cập nhật<br/>"Online Users" --> UI_UserA
+    
+    UI_UserB -- 10. Định kỳ: GET /get-list<br/>(qua Proxy) --> TrackerServer
+    TrackerServer -- 11. Trả về: active_peers JSON --> UI_UserB
+    UI_UserB -- 12. Cập nhật<br/>"Online Users" --> UI_UserB
+
+    %% Flow Gửi tin nhắn Broadcast (P2P)
+    UI_UserA -- 13. Gửi tin nhắn<br/>(qua WebSocket) --> PeerA
+    PeerA -- 14. Yêu cầu danh sách<br/>(GET /get-list qua Proxy) --> TrackerServer
+    TrackerServer -- 15. Trả về<br/>IP/Port của UserB --> PeerA
+    PeerA -- 16. KẾT NỐI TRỰC TIẾP (TCP/Socket)<br/>& GỬI TIN NHẮN --> PeerB
+    PeerB -- 17. Nhận tin nhắn<br/>(hiển thị qua WebSocket) --> UI_UserB
+
+    %% Các tác vụ nền của Tracker
+    TrackerServer -- (Luồng nền)<br/>Garbage Collector --> TrackerServer
+    TrackerServer -- (Cập nhật)<br/>active_peers --> TrackerServer
+
+    %% Giao tiếp giữa các thành phần khác
+    TrackerServer -- (Phục vụ file tĩnh: .html, .js) --> ProxyServer
+
+    </div>
+    <h3>Mã Mermaid</h3>
+    <p>Bạn có thể copy đoạn code bên dưới để chỉnh sửa trên <em>Mermaid Live Editor</em>.</p>
+    <pre><code>
+graph TD
+    subgraph Clients (Nhiều trình duyệt / máy tính khác nhau)
+        UI_UserA[User A (Trình duyệt)<br/>ws_port=8765, p2p_port=9001]
+        UI_UserB[User B (Trình duyệt)<br/>ws_port=8766, p2p_port=9002]
+        PeerA[Peer A (peer_ws.py)<br/>Lắng nghe P2P: 9001<br/>WebSocket Server: 8765]
+        PeerB[Peer B (peer_ws.py)<br/>Lắng nghe P2P: 9002<br/>WebSocket Server: 8766]
+    end
+
+    subgraph Server Architecture (Chạy trên một máy chủ)
+        ProxyServer[Proxy Server<br/>(start_proxy.py)<br/>Lắng nghe: 8080<br/>Đọc: proxy.conf]
+        TrackerServer[Hybrid Tracker Server<br/>(start_sampleapp.py)<br/>Lắng nghe: 8000<br/>Quản lý: active_peers, users.json]
+    end
+
+    subgraph Database
+        UserDB[users.json<br/>(Lưu trữ Username/Password)]
+    end
+
+    %% Client UI to Proxy
+    UI_UserA -- 1. Truy cập: GET /register.html /login.html /chat.html --> ProxyServer
+    UI_UserB -- 1. Truy cập: GET /register.html /login.html /chat.html --> ProxyServer
+
+    %% Proxy Routing
+    ProxyServer -- (Chuyển tiếp) --> TrackerServer
+
+    %% Flow Đăng Ký (Phần của Task 1)
+    UI_UserA -- 2. Đăng Ký: POST /register<br/>(username, password) --> TrackerServer
+    TrackerServer -- 3. Lưu trữ --> UserDB
+    UserDB -- (Đọc/Ghi) --> TrackerServer
+    TrackerServer -- 4. Phản hồi JSON --> UI_UserA
+    UI_UserA -- (Chuyển hướng đến /login.html) --> UI_UserA
+
+    %% Flow Đăng Nhập (Phần của Task 1)
+    UI_UserA -- 5. Đăng Nhập: POST /login.html<br/>(username, password) --> TrackerServer
+    TrackerServer -- 6. Xác thực<br/>(Đọc users.json) --> UserDB
+    UserDB -- (Đọc) --> TrackerServer
+    TrackerServer -- 7. Set-Cookie<br/>(auth=true, username=UserA) --> UI_UserA
+    UI_UserA -- (Chuyển hướng đến /chat.html) --> UI_UserA
+
+    %% Flow Khởi tạo Peer_WS (Phần của Task 2)
+    UI_UserA -- 8. Kết nối WebSocket:<br/>ws://localhost:8765 --> PeerA
+    UI_UserB -- 8. Kết nối WebSocket:<br/>ws://localhost:8766 --> PeerB
+    PeerA -- 9. Init & Heartbeat:<br/>POST /login<br/>(id=UserA, port=9001)<br/>(qua Proxy) --> TrackerServer
+    PeerB -- 9. Init & Heartbeat:<br/>POST /login<br/>(id=UserB, port=9002)<br/>(qua Proxy) --> TrackerServer
+
+    %% Flow Peer Discovery (Hiển thị User Online trên UI)
+    UI_UserA -- 10. Định kỳ: GET /get-list<br/>(qua Proxy) --> TrackerServer
+    TrackerServer -- 11. Trả về: active_peers JSON --> UI_UserA
+    UI_UserA -- 12. Cập nhật<br/>"Online Users" --> UI_UserA
+    
+    UI_UserB -- 10. Định kỳ: GET /get-list<br/>(qua Proxy) --> TrackerServer
+    TrackerServer -- 11. Trả về: active_peers JSON --> UI_UserB
+    UI_UserB -- 12. Cập nhật<br/>"Online Users" --> UI_UserB
+
+    %% Flow Gửi tin nhắn Broadcast (P2P)
+    UI_UserA -- 13. Gửi tin nhắn<br/>(qua WebSocket) --> PeerA
+    PeerA -- 14. Yêu cầu danh sách<br/>(GET /get-list qua Proxy) --> TrackerServer
+    TrackerServer -- 15. Trả về<br/>IP/Port của UserB --> PeerA
+    PeerA -- 16. KẾT NỐI TRỰC TIẾP (TCP/Socket)<br/>& GỬI TIN NHẮN --> PeerB
+    PeerB -- 17. Nhận tin nhắn<br/>(hiển thị qua WebSocket) --> UI_UserB
+
+    %% Các tác vụ nền của Tracker
+    TrackerServer -- (Luồng nền)<br/>Garbage Collector --> TrackerServer
+    TrackerServer -- (Cập nhật)<br/>active_peers --> TrackerServer
+
+    %% Giao tiếp giữa các thành phần khác
+    TrackerServer -- (Phục vụ file tĩnh: .html, .js) --> ProxyServer
+</code></pre>
+  </div>
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({ startOnLoad: true, securityLevel: "loose" });
+  </script>
+</body>
+</html>
