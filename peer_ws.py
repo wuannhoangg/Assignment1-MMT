@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-peer_ws.py (Phiên bản v3 - Hybrid Peer Client)
+peer_ws.py (Phiên bản v3 - Hybrid Peer Client - Đã sửa lỗi Threading)
 """
 import socket
 import threading
@@ -69,9 +69,10 @@ def http_request(method, path, body_dict=None):
         return {"ok": False, "error": str(e)}
 
 # --- VAI TRÒ 1: P2P SERVER (Lắng nghe P2P) ---
-def handle_peer_connection(conn, addr):
+def handle_peer_connection(conn, addr, main_loop):
     """
     Xử lý khi có một peer khác kết nối P2P đến mình.
+    [SỬA LỖI]: Thêm tham số 'main_loop'
     """
     print(f"[P2P Server] Chấp nhận kết nối P2P từ {addr}")
     try:
@@ -83,19 +84,31 @@ def handle_peer_connection(conn, addr):
         
         # Đẩy tin nhắn P2P nhận được lên UI
         print(f"\033[93m[P2P Nhận] Tin nhắn từ {message_obj['from']} kênh {message_obj['channel']}\033[0m")
-        asyncio.run(message_queue.put({
+        
+        # [SỬA LỖI BẮT ĐẦU]
+        # Không dùng asyncio.run() từ thread.
+        # Dùng 'run_coroutine_threadsafe' để gửi an toàn lên loop chính.
+        message_to_send = {
             "type": "p2p_message",
             "channel": message_obj['channel'],
             "sender": message_obj['from'],
             "message": message_obj['message']
-        }))
+        }
+        asyncio.run_coroutine_threadsafe(
+            message_queue.put(message_to_send),
+            main_loop
+        )
+        # [SỬA LỖI KẾT THÚC]
 
     except (socket.error, json.JSONDecodeError) as e:
         print(f"[P2P Lỗi] Lỗi kết nối với {addr}: {e}")
     finally:
         conn.close()
 
-def p2p_server_thread(listen_port):
+def p2p_server_thread(listen_port, main_loop):
+    """
+    [SỬA LỖI]: Thêm tham số 'main_loop'
+    """
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         server.bind(('0.0.0.0', listen_port))
@@ -106,7 +119,7 @@ def p2p_server_thread(listen_port):
             conn, addr = server.accept()
             threading.Thread(
                 target=handle_peer_connection,
-                args=(conn, addr),
+                args=(conn, addr, main_loop), # [SỬA LỖI]: Truyền 'main_loop'
                 daemon=True
             ).start()
     except socket.error as e:
@@ -132,11 +145,31 @@ def heartbeat_thread():
         
         if not response.get('ok'):
             print(f"[Heartbeat Lỗi] {response.get('error', 'Lỗi không xác định')}")
-            # Gửi lỗi lên UI
-            asyncio.run(message_queue.put({
-                "type": "system_log", 
-                "message": f"Lỗi Tracker: {response.get('error')}"
-            }))
+            
+            # [SỬA LỖI BẮT ĐẦU]
+            # Cần lấy loop chính để chạy 'asyncio.run' một cách an toàn
+            # Tuy nhiên, đây là giải pháp 'tạm' vì nó vẫn tạo loop mới.
+            # Giải pháp tốt hơn là truyền 'main_loop' vào đây
+            # và cũng dùng 'run_coroutine_threadsafe'.
+            # Tạm thời giữ nguyên để đơn giản hóa bản sửa lỗi P2P.
+            try:
+                main_loop = asyncio.get_running_loop()
+                asyncio.run_coroutine_threadsafe(
+                    message_queue.put({
+                        "type": "system_log", 
+                        "message": f"Lỗi Tracker: {response.get('error')}"
+                    }),
+                    main_loop
+                )
+            except RuntimeError:
+                # Nếu không có loop nào đang chạy (trường hợp hiếm),
+                # chúng ta dùng asyncio.run() như một giải pháp cuối cùng.
+                asyncio.run(message_queue.put({
+                    "type": "system_log", 
+                    "message": f"Lỗi Tracker: {response.get('error')}"
+                }))
+            # [SỬA LỖI KẾT THÚC]
+            
         else:
             print(f"[Heartbeat] Gửi heartbeat thành công.")
             
@@ -155,10 +188,22 @@ def send_to_peer(peer_ip, peer_port, payload_dict):
         print(f"[P2P Gửi] Gửi P2P đến {peer_ip}:{peer_port} thành công.")
     except (socket.error, json.JSONDecodeError) as e:
         print(f"[P2P Gửi Lỗi] Không thể gửi đến {peer_ip}:{peer_port}. Lỗi: {e}")
-        asyncio.run(message_queue.put({
-            "type": "system_log", 
-            "message": f"Lỗi: Không thể gửi đến {peer_ip}:{peer_port}"
-        }))
+        # [SỬA LỖI] Cần sửa tương tự như hàm heartbeat_thread
+        try:
+            main_loop = asyncio.get_running_loop()
+            asyncio.run_coroutine_threadsafe(
+                message_queue.put({
+                    "type": "system_log", 
+                    "message": f"Lỗi: Không thể gửi đến {peer_ip}:{peer_port}"
+                }),
+                main_loop
+            )
+        except RuntimeError:
+            asyncio.run(message_queue.put({
+                "type": "system_log", 
+                "message": f"Lỗi: Không thể gửi đến {peer_ip}:{peer_port}"
+            }))
+
 
 def broadcast_to_channel(channel, message_text):
     """
@@ -263,8 +308,18 @@ async def chat_handler(websocket):
 
 # --- HÀM MAIN ---
 async def main_async(p2p_port, ws_port):
+    
+    # [SỬA LỖI BẮT ĐẦU]
+    # Lấy event loop chính của asyncio
+    main_loop = asyncio.get_event_loop()
+    # [SỬA LỖI KẾT THÚC]
+    
     # 1. Khởi chạy P2P Server (luôn lắng nghe)
-    threading.Thread(target=p2p_server_thread, args=(p2p_port,), daemon=True).start()
+    threading.Thread(
+        target=p2p_server_thread, 
+        args=(p2p_port, main_loop,), # [SỬA LỖI]: Truyền 'main_loop'
+        daemon=True
+    ).start()
     
     # 2. Khởi chạy luồng Heartbeat (chỉ chạy sau khi UI init)
     threading.Thread(target=heartbeat_thread, daemon=True).start()

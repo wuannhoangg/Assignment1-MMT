@@ -3,11 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <title>Hybrid P2P Chat</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         #chat-box::-webkit-scrollbar, #user-list::-webkit-scrollbar { width: 4px; }
         #chat-box::-webkit-scrollbar-thumb, #user-list::-webkit-scrollbar-thumb { background-color: #4B5563; border-radius: 4px; }
-        .channel-item:hover { background-color: #374151;
+        .channel-item:hover { background-color: #374151; }
         /* --- (MỚI) CSS CHO KÊNH ĐÃ JOIN --- */
         
         /* Kênh đang active (đang xem) */
@@ -59,6 +61,10 @@
                     Tham Gia Kênh
                 </button>
             </form>
+
+            <div class="mt-4 text-center">
+                <a href="/logout" class="text-sm text-red-400 hover:text-red-300">Đăng xuất</a>
+            </div>
         </div>
     </div>
 

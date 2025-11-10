@@ -1,10 +1,38 @@
-<html>
-  <body>
-    <h1>Login</h1>
-    <form method="POST" action="/login.html">
-      Username: <input name="username" type="text"><br>
-      Password: <input name="password" type="password"><br>
-      <input type="submit" value="Login">
-    </form>
-  </body>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-200 flex items-center justify-center h-screen">
+
+    <div class="bg-gray-800 p-8 rounded-lg shadow-lg w-96">
+        <h1 class="text-2xl font-bold mb-6 text-center">Đăng Nhập</h1>
+        
+        <form method="POST" action="/login.html" class="space-y-4">
+            <div>
+                <label for="username-input" class="block text-sm font-medium text-gray-400">Username</label>
+                <input id="username-input" name="username" type="text" required
+                       class="mt-1 block w-full bg-gray-700 border-gray-600 rounded-md p-2 text-white">
+            </div>
+            
+            <div>
+                <label for="password-input" class="block text-sm font-medium text-gray-400">Password</label>
+                <input id="password-input" name="password" type="password" required
+                       class="mt-1 block w-full bg-gray-700 border-gray-600 rounded-md p-2 text-white">
+            </div>
+            
+            <input type="submit" value="Login"
+                   class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg cursor-pointer">
+        </form>
+
+        <p class="text-sm text-center mt-6">
+            Chưa có tài khoản? 
+            <a href="/register.html" class="text-blue-400 hover:underline">Đăng ký tại đây</a>
+        </p>
+    </div>
+
+</body>
 </html>

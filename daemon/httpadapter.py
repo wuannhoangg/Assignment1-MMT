@@ -178,7 +178,8 @@ class HttpAdapter:
             # Trang DUOC BAO VE
             elif req.path == '/index.html' or \
                  req.path == '/' or \
-                 req.path == '/chat.html':
+                 req.path == '/chat.html' or \
+                 req.path == '/port.html':
                 
                 if req.cookies.get('auth') == 'true':
                     print(f"[HttpAdapter] Da xac thuc. Cho phep truy cap {req.path}")
@@ -194,6 +195,29 @@ class HttpAdapter:
                     conn.sendall(response)
                     conn.close()
                     return
+                
+                # --- THÊM LOGIC LOGOUT ---
+            elif req.path == '/logout':
+                print("[HttpAdapter] Xu ly Logout WEB")
+                
+                # Tạo cookie 'auth' và 'username' nhưng với Max-Age=0 (hết hạn ngay lập tức)
+                cookie_1 = f'auth=; HttpOnly; Path=/; Max-Age=0'
+                cookie_2 = f'username=; Path=/; Max-Age=0'
+                
+                # Chuyển hướng người dùng về trang login
+                response_body = b"<html><body>Redirecting to login...</body></html>"
+                response_headers = [
+                    "HTTP/1.1 302 Found",
+                    "Location: /login.html",
+                    f"Set-Cookie: {cookie_1}", # Ghi đè cookie auth
+                    f"Set-Cookie: {cookie_2}", # Ghi đè cookie username
+                    "Connection: close"
+                ]
+                response = ("\r\n".join(response_headers) + "\r\n\r\n").encode('utf-8') + response_body
+                conn.sendall(response)
+                conn.close()
+                return
+            # --- KẾT THÚC LOGIC LOGOUT ---
             
         # Build response (Cho cac trang GET hop le)
         response = resp.build_response(req) 

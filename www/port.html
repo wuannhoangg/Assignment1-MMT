@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi">
+    <head>
+        <meta charset="UTF-8">
+        <title>Sảnh Chờ (Lobby)</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <script src="https://cdn.tailwindcss.com"></script>
+    </head>
+    <body
+        class="bg-gray-900 text-gray-200 flex items-center justify-center h-screen">
+        <div class="bg-gray-800 p-8 rounded-lg shadow-lg w-96">
+            <h1 class="text-2xl font-bold mb-2 text-center">Chào mừng bạn!</h1>
+            <p class="text-center text-blue-400 mb-6 text-lg"
+                id="welcome-user"></p>
+
+            <p class="text-sm text-gray-400 mb-4">
+                Để bắt đầu, hãy chạy <code>peer_ws.py</code> trên máy của bạn và
+                nhập 2 cổng bạn đã sử dụng vào đây:
+            </p>
+
+            <form id="port-form" class="space-y-4">
+                <div>
+                    <label for="ws-port"
+                        class="block text-sm font-medium text-gray-400">Cổng
+                        WebSocket (WS Port)</label>
+                    <input type="number" id="ws-port" value="8765" required
+                        class="mt-1 block w-full bg-gray-700 border-gray-600 rounded-md p-2 text-white">
+                </div>
+                <div>
+                    <label for="p2p-port"
+                        class="block text-sm font-medium text-gray-400">Cổng P2P
+                        (P2P Port)</label>
+                    <input type="number" id="p2p-port" value="9001" required
+                        class="mt-1 block w-full bg-gray-700 border-gray-600 rounded-md p-2 text-white">
+                </div>
+                <button type="submit"
+                    class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg">
+                    Vào Chat
+                </button>
+            </form>
+
+            <div class="mt-4 text-center">
+                <a href="/logout" class="text-sm text-red-400 hover:text-red-300">Đăng xuất</a>
+            </div>
+            
+        </div>
+
+        <script>
+        // Hàm helper để đọc cookie
+        function getCookie(name) {
+            const value = `; ${document.cookie}`;
+            const parts = value.split(`; ${name}=`);
+            if (parts.length === 2) return parts.pop().split(';').shift();
+        }
+
+        // 1. Chào mừng người dùng
+        const username = getCookie("username");
+        if (username) {
+            document.getElementById("welcome-user").textContent = username;
+        } else {
+            // Nếu không có cookie, đuổi về trang login
+            window.location.href = "/login.html";
+        }
+
+        // 2. Xử lý form
+        document.getElementById("port-form").addEventListener("submit", (e) => {
+            e.preventDefault();
+            const ws_port = document.getElementById("ws-port").value;
+            const p2p_port = document.getElementById("p2p-port").value;
+            
+            if (ws_port && p2p_port) {
+                // Tự động xây dựng URL và chuyển hướng
+                window.location.href = `/chat.html?ws_port=${ws_port}&p2p_port=${p2p_port}`;
+            }
+        });
+    </script>
+    </body>
+</html>

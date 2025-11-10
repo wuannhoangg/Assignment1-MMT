@@ -110,7 +110,9 @@ def submit_info(headers, body):
         data = json.loads(body or "{}")
         username = str(data.get("username", "")).strip()
         port = int(data.get("port", 0))
-        channels = data.get("channels", []) or ["general"] # Dam bao luon co 'general'
+        
+        # [SỬA LỖI] Đọc kênh do client gửi. Mặc định là None.
+        client_channels = data.get("channels") 
         
         # LOG CHẨN ĐOÁN 1: Kiểm tra data
         if not username or not port:
@@ -119,10 +121,24 @@ def submit_info(headers, body):
             return {"ok": False, "error": "missing username/port", "code": 400}
 
         with peer_lock:
+            
+            # [SỬA LỖI] Lấy thông tin peer cũ (nếu có)
+            existing_peer = active_peers.get(username, {})
+            
+            # [SỬA LỖI] Quyết định danh sách kênh cuối cùng
+            if client_channels is not None:
+                # Nếu client gửi list, dùng list đó (vd: lần đầu join)
+                final_channels = list(dict.fromkeys(client_channels + ["general"]))
+            else:
+                # Nếu client KHÔNG gửi list (đây là heartbeat),
+                # TÁI SỬ DỤNG list kênh cũ.
+                final_channels = existing_peer.get("channels", ["general"])
+
+            # Ghi đè với thông tin ĐÃ BẢO TOÀN
             active_peers[username] = {
                 "ip": _ip_from_headers(headers),
                 "port": port,
-                "channels": list(dict.fromkeys(channels)),
+                "channels": final_channels, # <-- Dùng list đã bảo toàn
                 "last_seen": _now(),
             }
         
